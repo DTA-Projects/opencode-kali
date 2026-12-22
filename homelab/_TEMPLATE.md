@@ -1,29 +1,23 @@
-# <Improvement title>
+# <What changed>
 
-- Date: YYYY-MM-DD
-- Status: done | in progress | idea
+<YYYY-MM-DD> · <Planned, in progress or tested>
 
 ## Goal
 
-What problem does this solve in the Kali homelab setup? (Be concrete: "stand up a vulnerable lab VM reachable from WSL Kali", "route lab traffic through a firewall VM", ...)
+What did you want to do, and what was getting in the way?
 
-## Setup / changes
+## Setup
 
-What was added or changed. List hardware/software involved. Public-repo safe: no real IPs — use `192.0.2.x` / `198.51.100.x` ranges or masked notation.
+List the relevant hardware, operating system and versions. Replace local names and addresses with examples.
 
-## Commands (verified)
+## Changes
 
-Copy-pasteable steps that make this work. Mark anything environment-specific. These get tested before committing.
-
-```bash
-# example block
-sudo apt install -y <pkg>
-```
+Record the steps in order. Identify the machine and shell for each command. Mark anything you haven't tried yet.
 
 ## Verification
 
-How you confirmed it works (expected output, greps, screenshots described in words).
+What did you check? Include the expected result and what you actually saw. Remove private details from any sample output.
 
-## Gotchas / lessons
+## Troubleshooting
 
-What tripped you up, and what someone doing this on their laptop should watch for. WSL-specific quirks especially valuable.
+Describe the symptom, its cause if known and the change that fixed it. Leave this section out if nothing went wrong.

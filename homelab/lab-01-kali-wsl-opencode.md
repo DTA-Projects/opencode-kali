@@ -6,7 +6,7 @@
 
 ## Goal
 
-Stand up the reference lab: a Kali Linux WSL2 distro on a Windows machine, with the full headless toolset and opencode driving the `kali` agent — ready to point at lab VMs on the same home network. This is the exact setup [SETUP.md](../SETUP.md) automates; this lab explains what the commands do and how to verify each stage.
+I used a Windows desktop for this lab. These notes record what I checked inside WSL2 and which settings stayed separate from Windows. See [Setup](../SETUP.md) for the general installation guide.
 
 ## What you need
 
@@ -67,7 +67,7 @@ Confirmed on the reference build (2026-09-21):
 | Agent file | `~/.config/opencode/agent/kali.md` present |
 | Distro packages | ~2,047 installed with the full headless toolset |
 
-## Gotchas / lessons
+## What I ran into
 
 - **`gh` isn't packaged in Kali.** If you want the GitHub CLI (to clone private config repos), install the official `.deb` — the installer does this with `INSTALL_GH=1`.
 - **opencode auth is per-machine and per-OS.** Windows and Kali have separate credential stores (`~/.local/share/opencode`), so authenticate once inside Kali even if Windows opencode is already set up.
@@ -76,7 +76,7 @@ Confirmed on the reference build (2026-09-21):
 - **Keep shell scripts LF.** If you add scripts, the repo's [`.gitattributes`](../.gitattributes) pins `*.sh` to LF so hooks and installers keep working on both Windows and Linux.
 - **Findings live under `~/labs/<lab-name>/`.** The agent writes per-lab notes there by default; when you want to publish a write-up, sanitize it through the scanner first (see [homelab/README.md](README.md)).
 
-## Next labs
+## Ideas for later
 
 - Lab 02 (idea): stand up a target VM and wire it into the lab network
 - Lab 03 (idea): CTF-platform workflow with the `kali` agent
