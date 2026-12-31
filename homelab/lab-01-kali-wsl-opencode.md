@@ -21,7 +21,7 @@ The original lab had five stages. These notes record the observed setup rather t
 
 1. **Install Kali as a WSL2 distro** — `wsl --install -d kali-linux --no-launch` registers Kali without launching the first-run wizard. The old bootstrap created the user; use the normal interactive distro setup instead.
 2. **Create the day-to-day `kali` user** — a normal user in the `sudo` group, set as the default WSL user in `/etc/wsl.conf`. The reference also used systemd; the current installer does not enable it. Working as `kali` + `sudo` mirrors how Kali is normally used.
-3. **Install the toolset** — `kali-linux-headless` pulls the full CLI toolset (~2,000 packages: nmap, Metasploit, hashcat, john, hydra, sqlmap, gobuster, responder, impacket, ...). The installer's `OPENCODE_KALI_MINIMAL=1` path installs a lean subset instead.
+3. **Install the toolset** — `kali-linux-headless` pulls the full CLI toolset (~2,000 packages: nmap, Metasploit, hashcat, john, hydra, sqlmap, gobuster, responder, impacket, ...). The current installer uses the smaller package set by default; `OPENCODE_KALI_FULL=1` opts in to the full headless set.
 4. **Install opencode** — the official installer drops a self-contained binary in `~/.opencode/bin` (no Node required) and wires it into `~/.bashrc`.
 5. **Install the `kali` agent** — a markdown agent file at `~/.config/opencode/agent/kali.md`, so opencode can pick it when you're doing lab work.
 

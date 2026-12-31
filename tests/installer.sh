@@ -24,7 +24,9 @@ fixture() {
 }
 
 run_installer() {
-  env -u KALI_USER_PASS -u OPENCODE_KALI_MINIMAL -u INSTALL_GH \
+  # The quoted script is intentionally evaluated by the child Bash process.
+  # shellcheck disable=SC2016
+  env -u KALI_USER_PASS -u OPENCODE_KALI_MINIMAL -u OPENCODE_KALI_FULL -u INSTALL_GH \
       -u XDG_CONFIG_HOME -u OPENCODE_CONFIG_DIR -u BASH_ENV \
       -u TEST_KALI -u TEST_OPENCODE -u TEST_APT_FAIL -u TEST_RACE \
       HOME="$FIXTURE/home" TEST_LOG="$LOG" "$@" \
@@ -68,7 +70,7 @@ cmp "$ROOT/agent/kali.md" "$CONFIG/agents/kali.md"
 [[ -O "$CONFIG/agents/kali.md" ]] || fail "Agent ownership"
 if compgen -G "$CONFIG/agents/.kali.md.*" >/dev/null; then fail "Temporary file leaked"; fi
 grep -Fx '/usr/bin/apt-get -o APT::Update::Error-Mode=any update' "$LOG"
-grep -Fx '/usr/bin/apt-get install kali-linux-headless git curl' "$LOG"
+grep -Fx '/usr/bin/apt-get install git curl nmap sqlmap gobuster ffuf hydra john hashcat metasploit-framework' "$LOG"
 [[ "$(wc -l < "$LOG")" == 2 ]] || fail "Unexpected privileged operation"
 ok "fresh user-owned configuration and apt-only privilege"
 
@@ -89,11 +91,44 @@ assert_absent "$CONFIG/agents/kali.md"
 ok "legacy agent preserved without duplicate"
 
 fixture xdg
-run_installer XDG_CONFIG_HOME="$FIXTURE/config with spaces" OPENCODE_KALI_MINIMAL=1 INSTALL_GH=1
+run_installer XDG_CONFIG_HOME="$FIXTURE/config with spaces" INSTALL_GH=1
 cmp "$ROOT/agent/kali.md" "$FIXTURE/config with spaces/opencode/agents/kali.md"
 assert_absent "$CONFIG"
 grep -Fx '/usr/bin/apt-get install git curl nmap sqlmap gobuster ffuf hydra john hashcat metasploit-framework gh' "$LOG"
 ok "absolute XDG directory, lean packages and apt-only optional gh"
+
+fixture full
+run_installer OPENCODE_KALI_FULL=1 INSTALL_GH=1
+grep -Fx '/usr/bin/apt-get install kali-linux-headless git curl gh' "$LOG"
+ok "full package set is opt-in and supports optional gh"
+
+fixture explicit_minimal
+run_installer OPENCODE_KALI_FULL=0
+grep -Fx '/usr/bin/apt-get install git curl nmap sqlmap gobuster ffuf hydra john hashcat metasploit-framework' "$LOG"
+ok "explicit full=0 selects minimal packages"
+
+fixture legacy_minimal
+run_installer OPENCODE_KALI_MINIMAL=1
+grep -Fx '/usr/bin/apt-get install git curl nmap sqlmap gobuster ffuf hydra john hashcat metasploit-framework' "$LOG"
+grep -Fq 'deprecated; use OPENCODE_KALI_FULL=0' "$OUTPUT"
+ok "legacy minimal=1 remains minimal with migration warning"
+
+for setting in 0 ""; do
+  fixture "legacy_full_${setting:-empty}"
+  run_installer "OPENCODE_KALI_MINIMAL=$setting"
+  grep -Fx '/usr/bin/apt-get install kali-linux-headless git curl' "$LOG"
+  grep -Fq 'deprecated; use OPENCODE_KALI_FULL=1' "$OUTPUT"
+done
+ok "legacy minimal=0 and empty retain full selection with migration warning"
+
+fixture conflicting_options
+expect_failure OPENCODE_KALI_FULL=1 OPENCODE_KALI_MINIMAL=1
+assert_no_apt
+assert_absent "$CONFIG"
+expect_failure OPENCODE_KALI_FULL=0 OPENCODE_KALI_MINIMAL=1
+assert_no_apt
+assert_absent "$CONFIG"
+ok "combining old and new options fails before apt"
 
 fixture legacy_password
 expect_failure KALI_USER_PASS=fixture-value
@@ -103,7 +138,7 @@ assert_absent "$CONFIG"
 ok "legacy password input rejected without disclosure"
 
 fixture invalid
-for setting in OPENCODE_KALI_MINIMAL=yes INSTALL_GH=2 TEST_KALI=0 TEST_OPENCODE=0 \
+for setting in OPENCODE_KALI_MINIMAL=yes OPENCODE_KALI_FULL=2 OPENCODE_KALI_FULL= INSTALL_GH=2 TEST_KALI=0 TEST_OPENCODE=0 \
                OPENCODE_CONFIG_DIR=custom XDG_CONFIG_HOME=relative XDG_CONFIG_HOME=/some/../other; do
   expect_failure "$setting"
   assert_no_apt

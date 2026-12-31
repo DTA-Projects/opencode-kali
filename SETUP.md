@@ -77,15 +77,17 @@ Do not prefix this command with sudo. Only the apt operations request sudo. Revi
 
 | Installer option | Effect |
 | --- | --- |
-| No options | Installs the full `kali-linux-headless` package set; download size and disk use vary. |
-| `OPENCODE_KALI_MINIMAL=1` | Selects the smaller package set. |
+| No options (or `OPENCODE_KALI_FULL=0`) | Installs the existing smaller package set. Download size and disk use still vary. |
+| `OPENCODE_KALI_FULL=1` | Opts in to the full `kali-linux-headless` package set. |
 | `INSTALL_GH=1` | Includes GitHub CLI (`gh`) from configured apt repositories. If unavailable, installation fails rather than downloading an unverified package. |
 
-Example:
+For the full toolset, opt in explicitly:
 
 ```bash
-OPENCODE_KALI_MINIMAL=1 bash scripts/kali-opencode-install.sh
+OPENCODE_KALI_FULL=1 bash scripts/kali-opencode-install.sh
 ```
+
+The deprecated `OPENCODE_KALI_MINIMAL` variable still works when supplied: `1` selects minimal; `0` or an empty value selects full, matching the old behavior. It prints a migration warning. Remove it to use the new minimal default, or migrate to `OPENCODE_KALI_FULL=0`/`1`. Do not supply both variables. Existing packages are not uninstalled when selecting minimal.
 
 If GitHub CLI is not available from your configured repositories, leave `INSTALL_GH` unset and use the [official GitHub CLI installation instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) separately, reviewing and verifying the chosen package source.
 

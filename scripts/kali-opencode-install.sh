@@ -4,7 +4,8 @@
 #   bash scripts/kali-opencode-install.sh
 #
 # Optional environment variables:
-#   OPENCODE_KALI_MINIMAL=1  Select the smaller Kali package set.
+#   OPENCODE_KALI_FULL=1     Opt in to the full Kali headless package set.
+#   OPENCODE_KALI_MINIMAL    Deprecated; see SETUP.md for migration.
 #   INSTALL_GH=1            Include gh from configured apt repositories.
 set -euo pipefail
 
@@ -37,9 +38,9 @@ run_as_root() {
 }
 
 install_packages() {
-  local -a packages=(kali-linux-headless git curl)
-  if [[ "${OPENCODE_KALI_MINIMAL:-0}" == 1 ]]; then
-    packages=(git curl nmap sqlmap gobuster ffuf hydra john hashcat metasploit-framework)
+  local -a packages=(git curl nmap sqlmap gobuster ffuf hydra john hashcat metasploit-framework)
+  if [[ "$1" == 1 ]]; then
+    packages=(kali-linux-headless git curl)
   fi
   if [[ "${INSTALL_GH:-0}" == 1 ]]; then
     packages+=(gh)
@@ -123,7 +124,19 @@ main() {
   # Never read or print the legacy password variable, even if it was supplied.
   [[ ! -v KALI_USER_PASS ]] ||
     die "KALI_USER_PASS is no longer supported. Create and configure your regular user through Kali."
-  case "${OPENCODE_KALI_MINIMAL:-0}" in 0|1) ;; *) die "OPENCODE_KALI_MINIMAL must be 0 or 1." ;; esac
+  local full="${OPENCODE_KALI_FULL-0}"
+  case "$full" in 0|1) ;; *) die "OPENCODE_KALI_FULL must be 0 or 1." ;; esac
+  if [[ -v OPENCODE_KALI_MINIMAL ]]; then
+    [[ ! -v OPENCODE_KALI_FULL ]] ||
+      die "Set only OPENCODE_KALI_FULL; do not combine it with OPENCODE_KALI_MINIMAL."
+    # Preserve explicitly supplied legacy values, including the old empty-value default.
+    case "${OPENCODE_KALI_MINIMAL:-0}" in
+      0) full=1 ;;
+      1) full=0 ;;
+      *) die "OPENCODE_KALI_MINIMAL must be 0 or 1." ;;
+    esac
+    printf 'Warning: OPENCODE_KALI_MINIMAL is deprecated; use OPENCODE_KALI_FULL=%s instead.\n' "$full" >&2
+  fi
   case "${INSTALL_GH:-0}" in 0|1) ;; *) die "INSTALL_GH must be 0 or 1." ;; esac
   is_kali || die "This installer supports Kali Linux only."
   [[ -n "${HOME:-}" && "$HOME" == /* && -d "$HOME" ]] ||
@@ -149,7 +162,7 @@ main() {
   has_opencode ||
     die "Install OpenCode separately as your regular user, then rerun this script (see SETUP.md)."
 
-  install_packages
+  install_packages "$full"
   install_agent "$source" "$config_dir"
 
   printf '\nSetup complete. Verify OpenCode and review the agent before using it.\n'
