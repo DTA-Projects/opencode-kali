@@ -11,7 +11,15 @@ Set up OpenCode in Kali for an authorized security lab. Windows and Kali use sep
 - Git, adequate disk space for the selected tool packages, and an installed OpenCode client.
 - An OpenCode model-provider account for first run.
 
-The [September 2026 reference lab](homelab/lab-01-kali-wsl-opencode.md) tested an earlier installer on WSL2. This revised installer has regression tests, but has not been verified in a live clean Kali or WSL installation. Native Kali and VMs remain intended targets.
+### Tested environments
+
+| Environment | Verification |
+| --- | --- |
+| Kali Rolling 2026.4 (x86-64), official Hyper-V VM, OpenCode 2.7.0 | All 24 regression-test groups, default package setup, agent ownership and mode `600`, unchanged agent checksum on rerun, and agent recognition in OpenCode passed. |
+| WSL2 | The [September 2026 reference lab](homelab/lab-01-kali-wsl-opencode.md) tested an earlier installer; the revised installer has not been verified on WSL2. |
+| Bare metal or minimal Kali installation | Intended targets; live installation not yet verified. |
+
+The Hyper-V VM already contained the selected tool packages. The first run upgraded packages and installed the agent; the second run reported no package changes and preserved the agent. This verifies setup on the official preconfigured image, not package installation from a minimal Kali system. The full headless option was checked with mocked package operations only. No target scan was needed for acceptance.
 
 > [!IMPORTANT]
 > Only use systems you own or have explicit permission to test. Agent instructions do not enforce network isolation or permission boundaries. Review proposed actions and use an isolated lab where practical.
