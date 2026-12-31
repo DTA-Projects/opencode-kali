@@ -2,9 +2,11 @@
 
 I set up OpenCode inside Kali on WSL2. The first thing worth knowing is that Windows and Kali keep separate settings and login sessions. If OpenCode works in Windows but asks you to sign in again in Kali, that's expected.
 
+The intended workflow is an isolated, authorized security lab. Start with the supported scope and the installer review below; do not grant an agent unrestricted access to systems or credentials.
+
 ## Where to start
 
-- [Setup](SETUP.md) covers the supported environments and installer options.
+- [Setup](SETUP.md) covers requirements, tested environments, installer side effects, first run and troubleshooting. Start there before running any script.
 - [Lab 01](homelab/lab-01-kali-wsl-opencode.md) records what I tested on the original Windows machine.
 - [Lab notes](homelab/README.md) explains how to turn a local write-up into a public one.
 
