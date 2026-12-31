@@ -6,6 +6,7 @@ The intended workflow is an isolated, authorized security lab. Start with the su
 
 ## Where to start
 
+- [Easy VM setup (Hyper-V)](VM-SETUP.md) — start here for a prebuilt Kali VM on Windows, from download to a verified OpenCode installation.
 - [Setup](SETUP.md) covers requirements, tested environments, installer side effects, first run and troubleshooting. Start there before running any script.
 - [Lab 01](homelab/lab-01-kali-wsl-opencode.md) records what I tested on the original Windows machine.
 - [Lab notes](homelab/README.md) explains how to turn a local write-up into a public one.
