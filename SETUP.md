@@ -4,17 +4,17 @@
 
 Set up OpenCode in Kali for an authorized security lab. Windows and Kali use separate settings and model-provider sessions.
 
-## Requirements and testing status
+## Requirements
 
-| Environment | Status |
-| --- | --- |
-| Windows 10/11 with WSL2 | Tested in the [September 2026 reference lab](homelab/lab-01-kali-wsl-opencode.md); not a guarantee for every WSL version. |
-| Native Kali or Kali VM | Intended installer targets; a separate clean-install test is not documented. |
+- Kali Linux on WSL2, bare metal or a VM.
+- A regular Kali user with sudo access and a working internet connection.
+- Git, adequate disk space for the selected tool packages, and an installed OpenCode client.
+- An OpenCode model-provider account for first run.
 
-You need a working Kali installation, internet access, a regular sudo-enabled user, adequate disk space for the chosen tool set, and an OpenCode model provider account. The full headless package set is approximately 2 GB in the installer description; actual disk use and downloads vary.
+The [September 2026 reference lab](homelab/lab-01-kali-wsl-opencode.md) tested an earlier installer on WSL2. This revised installer has regression tests, but has not been verified in a live clean Kali or WSL installation. Native Kali and VMs remain intended targets.
 
 > [!IMPORTANT]
-> Only use systems you own or have explicit permission to test. The agent's prompts do not enforce network isolation or permission boundaries. Review proposed actions; use an isolated lab where practical.
+> Only use systems you own or have explicit permission to test. Agent instructions do not enforce network isolation or permission boundaries. Review proposed actions and use an isolated lab where practical.
 
 ## Prepare Kali
 
@@ -26,77 +26,111 @@ If Kali is not installed, open Windows PowerShell as administrator and follow th
 wsl --install -d kali-linux
 ```
 
-Restart Windows if requested. Complete the distro's normal first-run account setup, then open Kali as your regular user. Check the distro is running with WSL2 using `wsl -l -v` in PowerShell. If Kali already works, skip installation.
+Restart Windows if requested. Complete Kali's normal first-run account setup interactively, choosing your own password, then open Kali as your regular user. Check the distro is running with WSL2 using `wsl -l -v` in PowerShell.
+
+If Kali already works, skip installation. The OpenCode installer does not create users, set passwords, grant sudo access or modify `/etc/wsl.conf`. If you started in a root shell, switch to your intended regular account before proceeding.
 
 ### Native Kali or a virtual machine
 
-Use the [official Kali installation documentation](https://www.kali.org/docs/installation/) to prepare your environment and create your regular user. This guide covers the OpenCode setup, not disk partitioning or installation of the operating system.
+Use the [official Kali installation documentation](https://www.kali.org/docs/installation/) to prepare your environment and create your regular user. This guide does not cover disk partitioning or operating system installation.
 
-## Review the installer
+## Install OpenCode
 
-The [installer](scripts/kali-opencode-install.sh) is not a read-only check. It runs with root privileges, updates package metadata, installs tools, downloads OpenCode and the Kali agent, and writes configuration. In WSL, if no default user is configured, it can create a `kali` account and change `/etc/wsl.conf`. It can replace an existing agent file. Back up any existing OpenCode configuration and review WSL settings first.
+Follow the [official OpenCode installation documentation](https://opencode.ai/docs/) to install OpenCode as your regular Kali user. Review the selected installation method, verify downloaded releases against trusted upstream checksums or signatures when available, and avoid executing unreviewed remote shell scripts. Do not install OpenCode using sudo.
 
-> [!WARNING]
-> The current script can create an account with a predictable default password and print the password supplied for account creation. Prefer creating your own user through the normal distro setup; do not provide a real password via an environment variable to this installer. If the bootstrap creates a default-password account, change its password immediately before relying on the account. Do not publish terminal output containing credentials.
-
-From your regular Kali shell, download the script as a file instead of piping it directly into a privileged shell. The URL points to the current main branch; review the exact file you receive.
-
-```bash
-curl -fL -o kali-opencode-install.sh https://raw.githubusercontent.com/DTA-Projects/opencode-kali/main/scripts/kali-opencode-install.sh
-less kali-opencode-install.sh
-```
-
-Read the entire script and review its additional remote downloads, including the upstream OpenCode installer and agent file; reviewing the top-level script does not pin or independently verify those downloads. If a script or its changes are unacceptable, stop here.
-
-## Install
-
-Only after review, from the Kali shell:
-
-```bash
-sudo bash kali-opencode-install.sh
-```
-
-If you already have a working OpenCode installation, compare the agent file with your existing configuration before running the installer. This operation can affect shared OpenCode settings.
-
-| Installer option | Effect |
-| --- | --- |
-| `OPENCODE_KALI_MINIMAL=1` | Selects the smaller documented tool set instead of `kali-linux-headless`. |
-| `INSTALL_GH=1` | Downloads the GitHub CLI release package for amd64 if `gh` is missing. Other architectures are not covered by that branch. |
-| `KALI_USER_PASS` | Legacy WSL account creation option. Avoid using a real secret here; see the password warning above. |
-
-These are script environment variables, not OpenCode settings. If setting an optional variable, check whether your sudo configuration passes it to the script. Do not broadly preserve the environment just for installation.
-
-## First run and verification
-
-Open a new Kali shell as your intended regular user. If the installer changed WSL's default account, close the distro and reopen it after checking the configuration. Verify the account first.
+Open a new shell and verify:
 
 ```bash
 whoami
 opencode --version
 ```
 
-Verify the expected agent file exists in your OpenCode configuration. The installer currently writes `~/.config/opencode/agent/kali.md`; consult the [OpenCode agent documentation](https://opencode.ai/docs/agents/) for your version if it does not appear in the picker.
+Stop if the account is root or OpenCode is unavailable. The repository installer does not download or execute the upstream OpenCode installer.
 
-Authenticate with your model provider locally and start OpenCode:
+## Review this repository
+
+The installer uses the agent file from the same local checkout. It updates apt metadata, installs the selected Kali packages, and adds a user-owned agent file only if one is absent. It does not replace existing OpenCode settings, change WSL defaults, or download a mutable agent or GitHub CLI release package.
+
+If Git is missing, install it using Kali's configured package repositories.
+
+From your regular Kali shell:
 
 ```bash
+git clone https://github.com/DTA-Projects/opencode-kali.git
+cd opencode-kali
+git rev-parse HEAD
+less scripts/kali-opencode-install.sh
+less agent/kali.md
+```
+
+Record the commit if you need to reproduce the exact setup. Review both files and your configured apt repositories; stop if any changes or package sources are unacceptable. Review existing OpenCode configuration for a conflicting agent named `kali` before proceeding (including global and project configuration). Back up settings that you intend to edit manually.
+
+## Install
+
+Run from your regular Kali shell in the reviewed checkout:
+
+```bash
+bash scripts/kali-opencode-install.sh
+```
+
+Do not prefix this command with sudo. Only the apt operations request sudo. Review apt's proposed package changes before confirming. Keep the terminal available for sudo and apt prompts.
+
+| Installer option | Effect |
+| --- | --- |
+| No options | Installs the full `kali-linux-headless` package set; download size and disk use vary. |
+| `OPENCODE_KALI_MINIMAL=1` | Selects the smaller package set. |
+| `INSTALL_GH=1` | Includes GitHub CLI (`gh`) from configured apt repositories. If unavailable, installation fails rather than downloading an unverified package. |
+
+Example:
+
+```bash
+OPENCODE_KALI_MINIMAL=1 bash scripts/kali-opencode-install.sh
+```
+
+If GitHub CLI is not available from your configured repositories, leave `INSTALL_GH` unset and use the [official GitHub CLI installation instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) separately, reviewing and verifying the chosen package source.
+
+### Configuration and reruns
+
+A new agent is placed at `~/.config/opencode/agents/kali.md`, or under `$XDG_CONFIG_HOME/opencode/agents/` when an absolute XDG config directory is set. The installer creates missing directories and the agent with restrictive permissions. Existing `agents/kali.md` and legacy `agent/kali.md` files are left unchanged, even when they differ from this checkout. Rerun the installer to retry package setup; it will not update an installed agent.
+
+If an agent already exists, compare it with the checkout and merge changes manually after backing it up. A symlinked or invalid configuration path, or a custom `OPENCODE_CONFIG_DIR`, requires manual setup; the installer refuses to write through those paths. See the [OpenCode agent documentation](https://opencode.ai/docs/agents/) for settings specific to your installed version.
+
+## First run and verification
+
+From your intended regular Kali user:
+
+```bash
+whoami
+opencode --version
 opencode auth login
 opencode
 ```
 
-Select the Kali agent. Confirm it opens and describes the authorized lab scope. No target scan is required to verify installation. Windows and Kali sessions are independent.
+Select the Kali agent and confirm it describes the authorized lab scope. No target scan is required to verify installation. Windows and Kali sessions are independent.
+
+If OpenCode does not find the agent, confirm the file is in the configuration directory used by your version and check for conflicting definitions. Do not run the agent as root just to make it appear.
 
 ## Troubleshooting and recovery
 
 | Symptom | What to check |
 | --- | --- |
 | WSL installation requests a restart | Restart Windows, complete first-run setup, then continue inside Kali. |
-| Wrong account or missing agent | Check `whoami`, WSL's default user, and the agent path. Do not run the agent as root just to make it appear. |
-| OpenCode is not on PATH | Open a new shell; check the installation output and PATH. |
+| Installer refuses root/sudo | Open your regular Kali user's shell and run the script without sudo. |
+| OpenCode is not available | Install it separately and open a new shell; check PATH. |
+| Existing agent or config path is preserved | Review the existing file or dotfile links and merge the bundled agent manually. |
+| Permission denied on a previous installation | Inspect the affected configuration directory and file ownership. Correct only the intended user-owned paths, after a backup. Do not run the installer as root. |
 | Provider authentication fails | Sign in inside Kali using the permitted login method. Do not copy provider credentials into public notes. |
-| Packages or installer fail | Read the error, check network/disk space, and review the package state before retrying. |
+| Package setup fails | Check apt's output, network, repository availability and disk space. Review the package state before retrying. |
 
-The installer does not offer a full rollback. If it fails or replaces a configuration, restore the relevant backup and review package changes before removing anything. Do not reset or unregister a WSL distro as a troubleshooting shortcut.
+The installer stops on package failure before adding the agent. It does not offer a full package rollback: apt may have partially applied changes before reporting an error. No existing agent is overwritten. Do not reset or unregister a WSL distro as a troubleshooting shortcut.
+
+### Upgrading from the old installer
+
+Earlier versions could create a WSL user with a predictable password, print the supplied password, append a WSL default-user setting and write an agent as root. The old password environment variable is now rejected.
+
+- If you used that bootstrap, change the affected account password interactively with `passwd` while signed in as that account. Rotate it anywhere else it was reused and review any terminal logs or shell history that may contain it.
+- Back up and review `/etc/wsl.conf` if a previous run changed the default user. Keep one valid user section and preserve unrelated settings; follow [Microsoft's WSL configuration guidance](https://learn.microsoft.com/windows/wsl/wsl-config).
+- Review existing OpenCode agent files and their ownership before any manual update. The revised installer does not remove old files, repair previous account changes or reset passwords.
 
 ## Next steps
 

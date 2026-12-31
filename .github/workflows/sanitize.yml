@@ -12,3 +12,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Scan for unsanitized IPs / credentials / secret files
         run: sh hooks/scan.sh
+      - name: Test installer safety
+        run: bash tests/installer.sh

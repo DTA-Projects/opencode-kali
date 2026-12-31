@@ -1,113 +1,162 @@
 #!/usr/bin/env bash
-# =============================================================================
-# opencode-kali — single-command installer
+# Install Kali packages and the bundled OpenCode agent from a reviewed checkout.
+# Run as your regular Kali user after installing OpenCode separately:
+#   bash scripts/kali-opencode-install.sh
 #
-# Turns Kali Linux into an opencode-driven security lab with the `kali` agent.
-# Works on: Kali WSL (Windows), bare-metal Kali, and Kali VMs.
-#
-#   WSL (from Windows PowerShell; first part needs admin):
-#     wsl --install -d kali-linux --no-launch; wsl -d kali-linux -u root -- bash -c '$(curl -fsSL https://raw.githubusercontent.com/DTA-Projects/opencode-kali/main/scripts/kali-opencode-install.sh)'
-#
-#   Inside any Kali (your own WSL user, bare metal, or VM):
-#     curl -fsSL https://raw.githubusercontent.com/DTA-Projects/opencode-kali/main/scripts/kali-opencode-install.sh | sudo bash
-#
-#   Options (env vars):
-#     OPENCODE_KALI_MINIMAL=1  -> lean tool subset instead of kali-linux-headless
-#     INSTALL_GH=1             -> also install GitHub CLI (not in Kali's repos)
-#     KALI_USER_PASS=<pw>      -> password for the auto-created `kali` WSL user (default: kali)
-#
-# Idempotent — safe to re-run at any time.
-# =============================================================================
+# Optional environment variables:
+#   OPENCODE_KALI_MINIMAL=1  Select the smaller Kali package set.
+#   INSTALL_GH=1            Include gh from configured apt repositories.
 set -euo pipefail
-export DEBIAN_FRONTEND=noninteractive
 
-if [ "$(id -u)" -ne 0 ]; then
-  echo "Please run as root:  curl -fsSL <this script> | sudo bash" >&2
+# A script piped to bash has no checkout or bundled agent to review.
+if [[ -z "${BASH_SOURCE[0]:-}" ]]; then
+  printf 'Error: run this script from a reviewed repository checkout, not stdin.\n' >&2
   exit 1
 fi
 
-# --- detect platform ---
-IS_WSL=0
-grep -qi microsoft /proc/version 2>/dev/null && IS_WSL=1
-echo "==> Platform: $([ "$IS_WSL" = "1" ] && echo 'WSL2' || echo 'native / VM')"
+die() {
+  printf 'Error: %s\n' "$*" >&2
+  exit 1
+}
 
-# --- resolve the user who will own opencode ---
-TARGET_USER=root
-if [ -n "${SUDO_USER:-}" ]; then
-  TARGET_USER="$SUDO_USER"
-elif [ "$IS_WSL" = "1" ]; then
-  DFLT=$(awk -F= '/^default[[:space:]]*=/ {gsub(/ /,"",$2); print $2; exit}' /etc/wsl.conf 2>/dev/null || true)
-  if [ -n "$DFLT" ] && id -u "$DFLT" >/dev/null 2>&1; then
-    TARGET_USER="$DFLT"
-  elif id -u kali >/dev/null 2>&1; then
-    TARGET_USER=kali
+require_regular_user() {
+  [[ "$1" != 0 ]] || die "Run this script as your regular Kali user, not root or sudo."
+}
+
+is_kali() {
+  grep -Eq '^ID=(kali|"kali")$' /etc/os-release
+}
+
+has_opencode() {
+  command -v opencode >/dev/null 2>&1 ||
+    [[ -f "$HOME/.opencode/bin/opencode" && -x "$HOME/.opencode/bin/opencode" ]]
+}
+
+run_as_root() {
+  /usr/bin/sudo -- "$@"
+}
+
+install_packages() {
+  local -a packages=(kali-linux-headless git curl)
+  if [[ "${OPENCODE_KALI_MINIMAL:-0}" == 1 ]]; then
+    packages=(git curl nmap sqlmap gobuster ffuf hydra john hashcat metasploit-framework)
   fi
-fi
-
-# --- WSL only: create a `kali` user + default when nothing is configured ---
-if [ "$IS_WSL" = "1" ] && ! grep -qs '^default[[:space:]]*=' /etc/wsl.conf; then
-  if ! id -u kali >/dev/null 2>&1; then
-    PASS="${KALI_USER_PASS:-kali}"
-    echo "==> Creating user 'kali' (password: $PASS — change it with \`passwd\`)"
-    useradd -m -s /bin/bash kali
-    echo "kali:$PASS" | chpasswd
-    usermod -aG sudo kali
+  if [[ "${INSTALL_GH:-0}" == 1 ]]; then
+    packages+=(gh)
   fi
-  printf '\n[user]\ndefault=kali\n' >> /etc/wsl.conf
-  echo "==> /etc/wsl.conf:"; cat /etc/wsl.conf
-  TARGET_USER=kali
+
+  printf '==> Updating package metadata\n'
+  run_as_root /usr/bin/apt-get -o APT::Update::Error-Mode=any update ||
+    die "Package metadata update failed; no package installation or agent setup was attempted."
+  printf '==> Installing packages through apt (review the confirmation prompt)\n'
+  run_as_root /usr/bin/apt-get install "${packages[@]}" ||
+    die "Package installation failed; review apt's output and package state before retrying. The agent was not installed."
+}
+
+# Reject symlinked directories and non-directory path components rather than
+# writing through them. This also catches dangling symlinks.
+validate_directory_chain() {
+  local rest="${1#/}" component current=""
+  while [[ -n "$rest" ]]; do
+    component="${rest%%/*}"
+    current+="/$component"
+    [[ ! -L "$current" ]] || die "Symlinked configuration directory: $current. Install the agent manually."
+    [[ ! -e "$current" || -d "$current" ]] ||
+      die "Configuration path is not a directory: $current"
+    [[ "$rest" == */* ]] || break
+    rest="${rest#*/}"
+  done
+}
+
+validate_config() {
+  local config_dir="$1" path parent
+  validate_directory_chain "$config_dir/agents"
+  validate_directory_chain "$config_dir/agent"
+
+  for path in "$config_dir/agents/kali.md" "$config_dir/agent/kali.md"; do
+    [[ ! -L "$path" && ( ! -e "$path" || -f "$path" ) ]] ||
+      die "The agent path is a symlink or is not a regular file: $path. Nothing was overwritten."
+  done
+
+  # An existing agent is never replaced, including legacy singular directories.
+  if [[ ! -f "$config_dir/agents/kali.md" && ! -f "$config_dir/agent/kali.md" ]]; then
+    parent="$config_dir/agents"
+    while [[ ! -d "$parent" ]]; do
+      parent="$(dirname -- "$parent")"
+    done
+    [[ -O "$parent" && -w "$parent" && -x "$parent" ]] ||
+      die "Cannot safely create an agent in $parent as the current user. Check ownership and permissions."
+  fi
+}
+
+# Work entirely as the invoking user. Publish a complete file with a hard
+# link that fails if the destination exists, including on a concurrent rerun.
+install_agent() (
+  local source="$1" config_dir="$2" destination="$2/agents/kali.md"
+  local path found=0 temp=""
+  validate_config "$config_dir"
+
+  for path in "$destination" "$config_dir/agent/kali.md"; do
+    if [[ -f "$path" ]]; then
+      printf '==> Existing agent preserved: %s (review manually before updating)\n' "$path"
+      found=1
+    fi
+  done
+  if (( found )); then
+    return 0
+  fi
+
+  umask 077
+  mkdir -p -- "$config_dir/agents"
+  validate_config "$config_dir"
+  trap 'if [[ -n "$temp" ]]; then rm -f -- "$temp"; fi' EXIT
+  temp="$(mktemp -- "$config_dir/agents/.kali.md.XXXXXXXX")"
+  cat -- "$source" > "$temp"
+  ln -T -- "$temp" "$destination" ||
+    die "Could not publish $destination without replacing an existing path. Review the directory and retry."
+  printf '==> Installed agent: %s\n' "$destination"
+)
+
+main() {
+  require_regular_user "$EUID"
+  (( $# == 0 )) || die "Unexpected arguments. See SETUP.md for supported options."
+  # Never read or print the legacy password variable, even if it was supplied.
+  [[ ! -v KALI_USER_PASS ]] ||
+    die "KALI_USER_PASS is no longer supported. Create and configure your regular user through Kali."
+  case "${OPENCODE_KALI_MINIMAL:-0}" in 0|1) ;; *) die "OPENCODE_KALI_MINIMAL must be 0 or 1." ;; esac
+  case "${INSTALL_GH:-0}" in 0|1) ;; *) die "INSTALL_GH must be 0 or 1." ;; esac
+  is_kali || die "This installer supports Kali Linux only."
+  [[ -n "${HOME:-}" && "$HOME" == /* && -d "$HOME" ]] ||
+    die "A valid absolute HOME directory is required."
+  [[ -z "${OPENCODE_CONFIG_DIR:-}" ]] ||
+    die "Custom OPENCODE_CONFIG_DIR is set. Review and install the agent manually."
+
+  # Resolve the bundled agent relative to this script, never the current
+  # working directory or a moving remote branch.
+  [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]] ||
+    die "Run the script from a reviewed repository checkout, not from stdin."
+  local root source config_home config_dir
+  root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+  source="$root/agent/kali.md"
+  [[ -f "$source" && ! -L "$source" && -r "$source" && -s "$source" ]] ||
+    die "Bundled agent is missing or invalid. Use a complete reviewed checkout."
+  config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+  [[ "$config_home" == /* ]] || die "XDG_CONFIG_HOME must be an absolute path."
+  [[ "$config_home/" != *"/../"* && "$config_home/" != *"/./"* ]] ||
+    die "XDG_CONFIG_HOME must not contain . or .. path components."
+  config_dir="$(realpath -ms -- "$config_home/opencode")"
+  validate_config "$config_dir"
+  has_opencode ||
+    die "Install OpenCode separately as your regular user, then rerun this script (see SETUP.md)."
+
+  install_packages
+  install_agent "$source" "$config_dir"
+
+  printf '\nSetup complete. Verify OpenCode and review the agent before using it.\n'
+  printf '  opencode --version\n  opencode auth login\n  opencode\n'
+}
+
+# Allow the regression tests to source the functions without performing setup.
+if [[ "${BASH_SOURCE[0]:-}" == "$0" ]]; then
+  main "$@"
 fi
-
-TARGET_HOME=$(getent passwd "$TARGET_USER" | cut -d: -f6)
-echo "==> Target user: $TARGET_USER ($TARGET_HOME)"
-
-# --- apt: update + tools ---
-echo "==> apt-get update"
-apt-get update -y
-if [ "${OPENCODE_KALI_MINIMAL:-0}" = "1" ]; then
-  echo "==> Installing lean tool set (OPENCODE_KALI_MINIMAL=1)"
-  apt-get install -y git curl nmap sqlmap gobuster ffuf hydra john hashcat metasploit-framework
-else
-  echo "==> Installing kali-linux-headless (full CLI toolset, ~2 GB; OPENCODE_KALI_MINIMAL=1 for a leaner set)"
-  apt-get install -y kali-linux-headless git curl
-fi
-
-# --- optional GitHub CLI (not packaged in Kali) ---
-if [ "${INSTALL_GH:-0}" = "1" ] && ! command -v gh >/dev/null 2>&1; then
-  echo "==> Installing GitHub CLI from the official .deb"
-  VER=$(curl -fsSL https://api.github.com/repos/cli/cli/releases/latest | python3 -c "import sys,json; print(json.load(sys.stdin)['tag_name'])")
-  curl -fsSL -o /tmp/gh.deb "https://github.com/cli/cli/releases/download/${VER}/gh_${VER#v}_linux_amd64.deb"
-  dpkg -i /tmp/gh.deb
-  rm -f /tmp/gh.deb
-fi
-
-# --- opencode for the target user ---
-cat > /tmp/opencode-user-install.sh <<'OUTER'
-#!/bin/bash
-set -e
-export HOME="$1" PATH="$HOME/.opencode/bin:$PATH"
-if ! command -v opencode >/dev/null 2>&1 && [ ! -x "$HOME/.opencode/bin/opencode" ]; then
-  curl -fsSL https://opencode.ai/install | bash
-fi
-opencode --version
-OUTER
-echo "==> Installing opencode for $TARGET_USER"
-sudo -u "$TARGET_USER" bash /tmp/opencode-user-install.sh "$TARGET_HOME"
-rm -f /tmp/opencode-user-install.sh
-
-# --- kali agent into the user's opencode config ---
-AGENT_DIR="$TARGET_HOME/.config/opencode/agent"
-mkdir -p "$AGENT_DIR"
-echo "==> Installing the kali agent -> $AGENT_DIR/kali.md"
-curl -fsSL https://raw.githubusercontent.com/DTA-Projects/opencode-kali/main/agent/kali.md -o "$AGENT_DIR/kali.md"
-
-echo ""
-echo "==============================================================="
-echo " opencode + Kali is ready for user '$TARGET_USER'"
-echo "==============================================================="
-echo " 1. Open a shell as $TARGET_USER and run:"
-echo "      opencode auth login    # one-time model-provider auth"
-echo "      opencode               # agent picker -> choose 'kali'"
-echo " 2. Keep Kali current (rolling release):  sudo apt full-upgrade -y"
-echo " 3. If the installer created the kali user just now:  passwd"
-echo "    (agent: $AGENT_DIR/kali.md)"
