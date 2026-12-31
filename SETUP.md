@@ -1,6 +1,6 @@
 # OpenCode on Kali Linux
 
-[Back to introduction](README.md) · [Reference lab](homelab/lab-01-kali-wsl-opencode.md)
+[Back to introduction](README.md) · [Easy VM setup (Hyper-V)](VM-SETUP.md) · [Reference lab](homelab/lab-01-kali-wsl-opencode.md)
 
 Set up OpenCode in Kali for an authorized security lab. Windows and Kali use separate settings and model-provider sessions.
 
@@ -40,7 +40,7 @@ If Kali already works, skip installation. The OpenCode installer does not create
 
 ### Native Kali or a virtual machine
 
-Use the [official Kali installation documentation](https://www.kali.org/docs/installation/) to prepare your environment and create your regular user. This guide does not cover disk partitioning or operating system installation.
+For a Windows host with Hyper-V, follow the [easy VM setup guide](VM-SETUP.md) from the official prebuilt image through the verified stable release. For other environments, use the [official Kali installation documentation](https://www.kali.org/docs/installation/) to prepare a regular user. This guide does not cover disk partitioning or operating system installation.
 
 ## Install OpenCode
 
