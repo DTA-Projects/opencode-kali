@@ -11,7 +11,15 @@ Set up OpenCode in Kali for an authorized security lab. Windows and Kali use sep
 - Git, adequate disk space for the selected tool packages, and an installed OpenCode client.
 - An OpenCode model-provider account for first run.
 
-The [September 2026 reference lab](homelab/lab-01-kali-wsl-opencode.md) tested an earlier installer on WSL2. This revised installer has regression tests, but has not been verified in a live clean Kali or WSL installation. Native Kali and VMs remain intended targets.
+### Tested environments
+
+| Environment | Verification |
+| --- | --- |
+| Kali Rolling 2026.4 (x86-64), official Hyper-V VM, OpenCode 2.7.0 | All 24 regression-test groups, default package setup, agent ownership and mode `600`, unchanged agent checksum on rerun, and agent recognition in OpenCode passed. |
+| WSL2 | The [September 2026 reference lab](homelab/lab-01-kali-wsl-opencode.md) tested an earlier installer; the revised installer has not been verified on WSL2. |
+| Bare metal or minimal Kali installation | Intended targets; live installation not yet verified. |
+
+The Hyper-V VM already contained the selected tool packages. The first run upgraded packages and installed the agent; the second run reported no package changes and preserved the agent. This verifies setup on the official preconfigured image, not package installation from a minimal Kali system. The full headless option was checked with mocked package operations only. No target scan was needed for acceptance.
 
 > [!IMPORTANT]
 > Only use systems you own or have explicit permission to test. Agent instructions do not enforce network isolation or permission boundaries. Review proposed actions and use an isolated lab where practical.
@@ -77,15 +85,17 @@ Do not prefix this command with sudo. Only the apt operations request sudo. Revi
 
 | Installer option | Effect |
 | --- | --- |
-| No options | Installs the full `kali-linux-headless` package set; download size and disk use vary. |
-| `OPENCODE_KALI_MINIMAL=1` | Selects the smaller package set. |
+| No options (or `OPENCODE_KALI_FULL=0`) | Installs the existing smaller package set. Download size and disk use still vary. |
+| `OPENCODE_KALI_FULL=1` | Opts in to the full `kali-linux-headless` package set. |
 | `INSTALL_GH=1` | Includes GitHub CLI (`gh`) from configured apt repositories. If unavailable, installation fails rather than downloading an unverified package. |
 
-Example:
+For the full toolset, opt in explicitly:
 
 ```bash
-OPENCODE_KALI_MINIMAL=1 bash scripts/kali-opencode-install.sh
+OPENCODE_KALI_FULL=1 bash scripts/kali-opencode-install.sh
 ```
+
+The deprecated `OPENCODE_KALI_MINIMAL` variable still works when supplied: `1` selects minimal; `0` or an empty value selects full, matching the old behavior. It prints a migration warning. Remove it to use the new minimal default, or migrate to `OPENCODE_KALI_FULL=0`/`1`. Do not supply both variables. Existing packages are not uninstalled when selecting minimal.
 
 If GitHub CLI is not available from your configured repositories, leave `INSTALL_GH` unset and use the [official GitHub CLI installation instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) separately, reviewing and verifying the chosen package source.
 

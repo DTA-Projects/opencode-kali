@@ -12,5 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Scan for unsanitized IPs / credentials / secret files
         run: sh hooks/scan.sh
+      - name: ShellCheck installer and regression tests
+        run: shellcheck scripts/kali-opencode-install.sh tests/installer.sh
       - name: Test installer safety
         run: bash tests/installer.sh

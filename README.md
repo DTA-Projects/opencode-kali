@@ -2,7 +2,7 @@
 
 I set up OpenCode inside Kali on WSL2. The first thing worth knowing is that Windows and Kali keep separate settings and login sessions. If OpenCode works in Windows but asks you to sign in again in Kali, that's expected.
 
-The intended workflow is an isolated, authorized security lab. Start with the supported scope and installer review; do not grant an agent unrestricted access to systems or credentials. Install OpenCode as your regular Kali user, review the local checkout, and run the Kali installer without sudo. It never creates accounts or overwrites an existing agent.
+The intended workflow is an isolated, authorized security lab. Start with the supported scope and installer review; do not grant an agent unrestricted access to systems or credentials. Install OpenCode as your regular Kali user, review the local checkout, and run the Kali installer without sudo. It never creates accounts or overwrites an existing agent. The smaller package set is installed by default; the full headless set is opt-in.
 
 ## Where to start
 
@@ -22,7 +22,7 @@ Install the [pre-commit hook](hooks/pre-commit) once per clone with `bash hooks/
 
 ## Development checks
 
-Run `bash tests/installer.sh` to test the installer and hook setup using isolated fixtures and mocked privileged operations. No packages are installed and no accounts or system configuration are changed.
+Run `shellcheck scripts/kali-opencode-install.sh tests/installer.sh` and `bash tests/installer.sh` to check the installer and hook setup using isolated fixtures and mocked privileged operations. No packages are installed and no accounts or system configuration are changed.
 
 ## License
 
